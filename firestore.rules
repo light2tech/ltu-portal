@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validation Helpers
+    function isValidUserProfile(data) {
+      return data is map &&
+        data.keys().hasAll(['uid', 'email', 'fullName', 'studentId']) &&
+        data.uid is string && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 256 &&
+        data.fullName is string && data.fullName.size() <= 100 &&
+        data.studentId is string && data.studentId.size() <= 30 &&
+        (!('preferredName' in data) || (data.preferredName is string && data.preferredName.size() <= 50)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('faculty' in data) || (data.faculty is string && data.faculty.size() <= 100)) &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 100)) &&
+        (!('level' in data) || (data.level is string && data.level.size() <= 20)) &&
+        (!('advisorName' in data) || (data.advisorName is string && data.advisorName.size() <= 100)) &&
+        (!('status' in data) || (data.status is string && data.status.size() <= 30)) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 1000)) &&
+        (!('totalFees' in data) || data.totalFees is number) &&
+        (!('amountPaid' in data) || data.amountPaid is number) &&
+        (!('outstandingBalance' in data) || data.outstandingBalance is number) &&
+        (!('gpa' in data) || data.gpa is number) &&
+        (!('cgpa' in data) || data.cgpa is number) &&
+        (!('attendancePercentage' in data) || data.attendancePercentage is number);
+    }
+
+    function isValidCourse(data) {
+      return data is map &&
+        data.keys().hasAll(['code', 'title', 'units', 'instructor']) &&
+        data.code is string && data.code.size() <= 20 &&
+        data.title is string && data.title.size() <= 150 &&
+        data.units is number && data.units >= 0 && data.units <= 12 &&
+        data.instructor is string && data.instructor.size() <= 100 &&
+        (!('instructorInitials' in data) || (data.instructorInitials is string && data.instructorInitials.size() <= 10)) &&
+        (!('status' in data) || (data.status is string && data.status.size() <= 30)) &&
+        (!('schedule' in data) || (data.schedule is string && data.schedule.size() <= 100)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 50)) &&
+        (!('score' in data) || data.score is number) &&
+        (!('grade' in data) || (data.grade is string && data.grade.size() <= 5)) &&
+        (!('gradePoint' in data) || data.gradePoint is number);
+    }
+
+    function isValidFeeTransaction(data) {
+      return data is map &&
+        data.keys().hasAll(['transactionId', 'amount', 'description', 'status']) &&
+        data.transactionId is string && data.transactionId.size() <= 50 &&
+        data.amount is number && data.amount > 0 &&
+        data.description is string && data.description.size() <= 200 &&
+        data.status is string && data.status.size() <= 30;
+    }
+
+    function isValidAnnouncement(data) {
+      return data is map &&
+        data.keys().hasAll(['title', 'category', 'content']) &&
+        data.title is string && data.title.size() <= 150 &&
+        data.category is string && data.category.size() <= 30 &&
+        data.content is string && data.content.size() <= 1000 &&
+        (!('urgent' in data) || data.urgent is bool);
+    }
+
+    function isValidActivity(data) {
+      return data is map &&
+        data.keys().hasAll(['title', 'details', 'timestamp']) &&
+        data.title is string && data.title.size() <= 150 &&
+        data.details is string && data.details.size() <= 300 &&
+        data.timestamp is string && data.timestamp.size() <= 50;
+    }
+
+    // User Profile Document Match
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidUserProfile(incoming());
+      allow delete: if isOwner(userId);
+
+      // Courses Subcollection
+      match /courses/{courseId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidCourse(incoming());
+        allow delete: if isOwner(userId);
+      }
+
+      // Transactions Subcollection
+      match /transactions/{transactionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidFeeTransaction(incoming());
+        allow delete: if isOwner(userId);
+      }
+
+      // Activities Subcollection
+      match /activities/{activityId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidActivity(incoming());
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Announcements Collection (Global Feed)
+    match /announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidAnnouncement(incoming());
+      allow delete: if isSignedIn();
+    }
+  }
+}

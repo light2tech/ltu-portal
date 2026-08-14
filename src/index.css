@@ -1,0 +1,11 @@
+/* Base page styles.
+   Tailwind's utility classes (used throughout src/main.js, e.g. "flex", "rounded-xl")
+   are loaded via the Tailwind CDN script in index.html — no build step required.
+   This file only holds the small bits that used to be Tailwind's @layer/@apply. */
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #0f172a;      /* text-slate-900 */
+  background-color: #f8fafc; /* bg-slate-50 */
+}

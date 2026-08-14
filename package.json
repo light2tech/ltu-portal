@@ -1,0 +1,11 @@
+{
+  "name": "ltu-student-portal",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Light Tech University of Africa Student Portal — plain HTML, CSS, and JavaScript, connected to Firebase Auth & Firestore.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {}
+}
